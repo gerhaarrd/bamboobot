@@ -50,8 +50,8 @@ def test_roster_with_colors():
     ]
 
 
-def test_roster_portuguese_and_links():
-    roster = parse_roster("vermelho: https://www.rhythia.com/player/147 | azul: 5")
+def test_roster_links():
+    roster = parse_roster("red: https://www.rhythia.com/player/147 | blue: 5")
     assert roster == [(147, "red"), (5, "blue")]
 
 

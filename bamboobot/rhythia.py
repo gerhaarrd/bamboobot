@@ -62,7 +62,7 @@ def parse_map_id(text: str) -> int:
     """Accepts ``4469`` or ``https://www.rhythia.com/maps/4469``."""
     m = re.search(r"(\d+)\s*/?\s*$", text.strip())
     if not m:
-        raise ValueError(f"não entendi o mapa: {text!r}")
+        raise ValueError(f"could not parse map: {text!r}")
     return int(m.group(1))
 
 
@@ -70,7 +70,7 @@ def parse_player_id(text: str) -> int:
     """Accepts ``147`` or ``https://www.rhythia.com/player/147``."""
     m = re.search(r"(\d+)\s*/?\s*$", text.strip())
     if not m:
-        raise ValueError(f"não entendi o jogador: {text!r}")
+        raise ValueError(f"could not parse player: {text!r}")
     return int(m.group(1))
 
 
@@ -108,7 +108,7 @@ class RhythiaClient:
         data = await self.call("getBeatmapPage", id=page_id, limit=50)
         bm = data.get("beatmap")
         if not bm:
-            raise RhythiaError(f"mapa {page_id} não encontrado")
+            raise RhythiaError(f"map {page_id} not found")
         hashes = {h for h in [bm.get("mapHash")] if h}
         for s in data.get("scores") or []:
             if s.get("songId"):

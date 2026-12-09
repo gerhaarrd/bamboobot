@@ -28,12 +28,6 @@ TEAM_EMOJI = {
     "red": "🟥", "blue": "🟦", "green": "🟩", "yellow": "🟨", "purple": "🟪",
     "orange": "🟧", "pink": "🩷", "cyan": "🩵", "white": "⬜", "black": "⬛",
 }
-# Portuguese aliases so refs can type either.
-COLOR_ALIASES = {
-    "vermelho": "red", "azul": "blue", "verde": "green", "amarelo": "yellow",
-    "roxo": "purple", "laranja": "orange", "rosa": "pink", "ciano": "cyan",
-    "branco": "white", "preto": "black",
-}
 
 MIN_PLAYERS = 2
 MAX_PLAYERS = 12
@@ -51,7 +45,6 @@ class MatchError(Exception):
 
 def normalize_color(name: str) -> str:
     c = name.strip().lower()
-    c = COLOR_ALIASES.get(c, c)
     if c not in TEAM_COLORS:
         raise MatchError(
             f"cor desconhecida: {name!r}. Use: {', '.join(TEAM_COLORS)}"
@@ -69,7 +62,7 @@ def parse_roster(text: str) -> list[tuple[int, str]]:
     Player links (rhythia.com/player/123) are accepted in place of ids.
     """
     text = re.sub(r"https?://\S*?/player/(\d+)/?", r"\1", text)
-    groups = re.findall(r"([A-Za-zÀ-ÿ]+)\s*:\s*([\d\s,;|]+)", text)
+    groups = re.findall(r"([A-Za-z]+)\s*:\s*([\d\s,;|]+)", text)
     roster: list[tuple[int, str]] = []
     if groups:
         for color, ids in groups:
@@ -78,18 +71,18 @@ def parse_roster(text: str) -> list[tuple[int, str]]:
                 roster.append((int(pid), team))
     else:
         if re.search(r"[A-Za-z]", text):
-            raise MatchError("formato inválido. Ex.: `red: 147 5, blue: 158090 7446`")
+            raise MatchError("invalid format. E.g.: `red: 147 5, blue: 158090 7446`")
         ids = [int(x) for x in re.findall(r"\d+", text)]
         roster = [(pid, "red" if i % 2 == 0 else "blue") for i, pid in enumerate(ids)]
 
     seen = set()
     for pid, _ in roster:
         if pid in seen:
-            raise MatchError(f"jogador {pid} repetido")
+            raise MatchError(f"duplicate player {pid}")
         seen.add(pid)
     if not MIN_PLAYERS <= len(roster) <= MAX_PLAYERS:
         raise MatchError(
-            f"são precisos de {MIN_PLAYERS} a {MAX_PLAYERS} jogadores (recebi {len(roster)})"
+            f"need {MIN_PLAYERS} to {MAX_PLAYERS} players (got {len(roster)})"
         )
     return roster
 
@@ -217,7 +210,7 @@ class Round:
         attempts = self.attempts_of(player_id)
         if not 1 <= attempt_number <= len(attempts):
             raise MatchError(
-                f"tentativa {attempt_number} não existe (há {len(attempts)})"
+                f"attempt {attempt_number} does not exist (there are {len(attempts)})"
             )
         a = attempts[attempt_number - 1]
         self.overrides[str(player_id)] = a.score_id
@@ -246,7 +239,7 @@ class Match:
         matches = [p for p in self.players if q in p.name.lower()]
         if len(matches) == 1:
             return matches[0]
-        raise MatchError(f"jogador {query!r} não está na partida")
+        raise MatchError(f"player {query!r} is not in the match")
 
     def teams(self) -> dict[str, list[Player]]:
         out: dict[str, list[Player]] = {}
@@ -263,18 +256,18 @@ class Match:
 
     def get_round(self, number: int | None) -> Round:
         if not self.rounds:
-            raise MatchError("nenhum round ainda. Use `/track next`.")
+            raise MatchError("no rounds yet. Use `/track next`.")
         if number is None:
             return self.rounds[-1]
         for r in self.rounds:
             if r.number == number:
                 return r
-        raise MatchError(f"round {number} não existe")
+        raise MatchError(f"round {number} does not exist")
 
     def open_round(self, beatmap: Beatmap, now: datetime | None = None) -> Round:
         if self.current_round:
             raise MatchError(
-                f"o round {self.current_round.number} ainda está aberto. Feche com `/track close`."
+                f"round {self.current_round.number} is still open. Close it with `/track close`."
             )
         now = now or datetime.now(timezone.utc)
         r = Round(
@@ -291,7 +284,7 @@ class Match:
     def close_round(self, now: datetime | None = None) -> Round:
         r = self.current_round
         if not r:
-            raise MatchError("não há round aberto")
+            raise MatchError("there is no open round")
         r.closed_at = (now or datetime.now(timezone.utc)).isoformat()
         return r
 
