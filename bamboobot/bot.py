@@ -102,6 +102,10 @@ class Bamboobot(discord.Client):
         self.locks: dict[int, asyncio.Lock] = {}
         self.tree.add_command(TrackGroup(self))
 
+        @self.tree.command(name="help", description="Lista os comandos do bot")
+        async def help_cmd(itx: discord.Interaction) -> None:
+            await itx.response.send_message(embed=help_embed(), ephemeral=True)
+
     def lock(self, channel_id: int) -> asyncio.Lock:
         return self.locks.setdefault(channel_id, asyncio.Lock())
 
@@ -175,6 +179,48 @@ class Bamboobot(discord.Client):
 # --------------------------------------------------------------------------- #
 # Commands
 # --------------------------------------------------------------------------- #
+
+HELP_COMMANDS = [
+    ("/track start players: red: 147 5, blue: 158090 7446",
+     "Começa a partida com 2 a 12 jogadores (IDs ou links do Rhythia) em times por cor. "
+     "Sem cores, alterna red e blue. Quem usa vira o ref."),
+    ("/track next map: 4469", "Abre o round com o mapa (ID ou link). Só vale score feito depois disso; "
+     "a mensagem do round se atualiza sozinha."),
+    ("/track close", "Faz uma última busca, trava o round e mostra os scores escolhidos."),
+    ("/track swap player: tony attempt: 2", "Troca o score escolhido. Sem `attempt` volta para o mais recente; "
+     "use `round: 3` para um round antigo."),
+    ("/track attempts player: tony", "Lista as tentativas do jogador no round (👉 = escolhida)."),
+    ("/track refresh", "Busca os scores agora, sem esperar o intervalo."),
+    ("/track status", "Mostra os times e o round atual (só você vê)."),
+    ("/track stop", "Termina a partida e envia o CSV para importar no Google Sheets."),
+    ("/help", "Mostra esta ajuda."),
+]
+
+
+def help_embed() -> discord.Embed:
+    e = discord.Embed(
+        title="Bamboobot — comandos",
+        description="Acompanha partidas de Rhythia: o ref escolhe o mapa de cada round, o bot pega o "
+        "score mais recente de cada jogador e, no fim, gera um CSV.",
+        color=0x2ECC71,
+    )
+    for cmd, desc in HELP_COMMANDS:
+        e.add_field(name=f"`{cmd}`", value=desc, inline=False)
+    e.add_field(
+        name="Quem é ref",
+        value="Quem deu `/track start`, quem tem \"Gerenciar servidor\" ou o cargo definido em `REF_ROLE`.",
+        inline=False,
+    )
+    e.add_field(
+        name="Bom saber",
+        value="• Fail e quit não aparecem (a API só devolve plays que passaram).\n"
+        "• NoFail que chega ao fim conta como pass.\n"
+        "• Acurácia = (notas - misses) / notas.\n"
+        "• Todas as tentativas são guardadas.",
+        inline=False,
+    )
+    return e
+
 
 class TrackGroup(app_commands.Group):
     def __init__(self, bot: Bamboobot) -> None:
@@ -332,6 +378,11 @@ class TrackGroup(app_commands.Group):
         if m.rounds:
             embeds.append(round_embed(m, m.rounds[-1]))
         await itx.response.send_message(embeds=embeds, ephemeral=True)
+
+    # ---- /track help ----
+    @app_commands.command(name="help", description="Lista os comandos do bot")
+    async def help(self, itx: discord.Interaction) -> None:
+        await itx.response.send_message(embed=help_embed(), ephemeral=True)
 
     # ---- /track stop ----
     @app_commands.command(name="stop", description="Termina a partida e envia o CSV")
