@@ -359,3 +359,26 @@ class MatchStore:
         self._path(m).rename(archived)
         self.matches.pop(m.channel_id, None)
         return archived
+
+
+class GuildSettings:
+    """Per-server settings (currently the ref role), persisted as one JSON file."""
+
+    def __init__(self, folder: str | Path):
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        self.path = folder / "settings.json"
+        self.data: dict[str, dict] = {}
+        if self.path.exists():
+            self.data = json.loads(self.path.read_text(encoding="utf-8"))
+
+    def ref_role_id(self, guild_id: int) -> int | None:
+        return self.data.get(str(guild_id), {}).get("ref_role_id")
+
+    def set_ref_role(self, guild_id: int, role_id: int | None) -> None:
+        entry = self.data.setdefault(str(guild_id), {})
+        if role_id is None:
+            entry.pop("ref_role_id", None)
+        else:
+            entry["ref_role_id"] = role_id
+        self.path.write_text(json.dumps(self.data, indent=2), encoding="utf-8")

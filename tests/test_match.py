@@ -173,3 +173,14 @@ def test_store_roundtrip(tmp_path):
 
     store.finish(m)
     assert MatchStore(tmp_path).get(1) is None
+
+
+def test_guild_settings_roundtrip(tmp_path):
+    from bamboobot.match import GuildSettings
+
+    s = GuildSettings(tmp_path)
+    assert s.ref_role_id(1) is None
+    s.set_ref_role(1, 42)
+    assert GuildSettings(tmp_path).ref_role_id(1) == 42
+    s.set_ref_role(1, None)
+    assert GuildSettings(tmp_path).ref_role_id(1) is None

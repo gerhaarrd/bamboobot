@@ -18,6 +18,7 @@ from .match import (
     Match,
     MatchError,
     MatchStore,
+    GuildSettings,
     Player,
     Round,
     format_mods,
@@ -99,6 +100,7 @@ class Bamboobot(discord.Client):
         self.tree = app_commands.CommandTree(self)
         self.api = RhythiaClient()
         self.store = MatchStore(DATA_DIR)
+        self.settings = GuildSettings(DATA_DIR)
         self.locks: dict[int, asyncio.Lock] = {}
         self.tree.add_command(TrackGroup(self))
 
@@ -192,6 +194,7 @@ HELP_COMMANDS = [
     ("/track attempts player: tony", "Lists the player's attempts in the round (👉 = picked)."),
     ("/track refresh", "Fetches scores now, without waiting for the interval."),
     ("/track status", "Shows the teams and the current round (only you see it)."),
+    ("/track setrole role: @Refs", "Sets the role that can use the ref commands (needs Manage Server). Empty clears it."),
     ("/track stop", "Ends the match and sends the CSV to import into Google Sheets."),
     ("/help", "Shows this help."),
 ]
@@ -208,7 +211,7 @@ def help_embed() -> discord.Embed:
         e.add_field(name=f"`{cmd}`", value=desc, inline=False)
     e.add_field(
         name="Who is the ref",
-        value="Whoever ran `/track start`, anyone with \"Manage Server\", or the role set in `REF_ROLE`.",
+        value="Whoever ran `/track start`, anyone with \"Manage Server\", or the role set with `/track setrole` (or `REF_ROLE`).",
         inline=False,
     )
     e.add_field(
@@ -240,8 +243,12 @@ class TrackGroup(app_commands.Group):
         member = itx.user if isinstance(itx.user, discord.Member) else None
         if member and member.guild_permissions.manage_guild:
             return
-        if member and REF_ROLE and any(role.name.lower() == REF_ROLE for role in member.roles):
-            return
+        if member:
+            role_id = self.bot.settings.ref_role_id(member.guild.id)
+            if role_id and any(role.id == role_id for role in member.roles):
+                return
+            if REF_ROLE and any(role.name.lower() == REF_ROLE for role in member.roles):
+                return
         raise MatchError("only this match's ref can do that.")
 
     async def on_error(self, itx: discord.Interaction, error: app_commands.AppCommandError) -> None:
@@ -378,6 +385,18 @@ class TrackGroup(app_commands.Group):
         if m.rounds:
             embeds.append(round_embed(m, m.rounds[-1]))
         await itx.response.send_message(embeds=embeds, ephemeral=True)
+
+    # ---- /track setrole ----
+    @app_commands.command(name="setrole", description="Sets the role that can act as ref (empty = clear)")
+    @app_commands.describe(role="Role that can use the ref commands. Leave empty to clear it")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(manage_guild=True)
+    async def setrole(self, itx: discord.Interaction, role: discord.Role | None = None) -> None:
+        if not itx.user.guild_permissions.manage_guild:
+            raise MatchError("you need the \"Manage Server\" permission to do that.")
+        self.bot.settings.set_ref_role(itx.guild_id, role.id if role else None)
+        text = f"Ref role set to {role.mention}." if role else "Ref role cleared."
+        await itx.response.send_message(text, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
     # ---- /track help ----
     @app_commands.command(name="help", description="Lists the bot's commands")

@@ -11,6 +11,7 @@ Discord bot that tracks [Rhythia](https://www.rhythia.com) matches: the ref pick
 - all mods are accepted, including FM
 - all attempts are kept
 - `/track stop` ends the match and sends a CSV for Google Sheets
+- `/track setrole` sets which role can act as ref
 - `/help` (or `/track help`) lists every command
 
 ## Ref guide
@@ -20,7 +21,7 @@ Discord bot that tracks [Rhythia](https://www.rhythia.com) matches: the ref pick
    /track start players: red: 147 5, blue: 158090 7446
    ```
    Use Rhythia IDs (the number at the end of `rhythia.com/player/147`); links work too. Accepted colors: red, blue, green, yellow, purple, orange, pink, cyan, white, black. If you pass only IDs, without colors, the bot alternates red and blue.
-   Whoever runs `/track start` becomes the ref. Anyone with "Manage Server" (or the role in `REF_ROLE`) can also use the ref commands.
+   Whoever runs `/track start` becomes the ref. Anyone with "Manage Server", or the role set with `/track setrole role: @Refs` (or `REF_ROLE`), can also use the ref commands. `/track setrole` with no role clears it; only members with "Manage Server" can run it.
 
 2. **Open the round** with the map:
    ```
@@ -106,7 +107,7 @@ Match state lives in `data/` (one JSON per channel), so restarting the bot mid-m
 |---|---|---|
 | `DISCORD_TOKEN` | | required |
 | `GUILD_ID` | | syncs commands only to that server (faster) |
-| `REF_ROLE` | | name of a role that can also act as ref |
+| `REF_ROLE` | | name of a role that can also act as ref (the `/track setrole` role is saved in `data/settings.json` and works in addition) |
 | `POLL_SECONDS` | `20` | fetch interval while a round is open |
 | `DATA_DIR` | `data` | state folder |
 | `RHYTHIA_API_URL` | `https://production.rhythia.com/api` | |
