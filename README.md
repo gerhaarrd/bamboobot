@@ -10,7 +10,7 @@ Discord bot that tracks [Rhythia](https://www.rhythia.com) matches: the ref pick
 - each score has: player, team, accuracy, misses, speed, spin, mods, RP, passed, timestamp
 - all mods are accepted, including FM
 - all attempts are kept
-- `/track stop` ends the match and sends a CSV for Google Sheets
+- `/track stop` ends the match, uploads the CSV to a free file host and replies with a copy-paste link (the CSV is also attached)
 - `/track setrole` sets which role can act as ref
 - `/help` (or `/track help`) lists every command
 
@@ -64,6 +64,8 @@ Discord bot that tracks [Rhythia](https://www.rhythia.com) matches: the ref pick
 
 ## CSV
 
+On `/track stop` the bot uploads the CSV to [catbox.moe](https://catbox.moe) (permanent link, no account needed). If catbox is down it tries [litterbox](https://litterbox.catbox.moe) (link expires after 72h). The reply has the link and a ready `=IMPORTDATA("link")` formula to paste in a Google Sheets cell. The file is always attached to the message too, so nothing is lost if both uploads fail. Note that anyone with the link can open the file.
+
 One row per attempt, with these columns:
 
 | column | content |
@@ -110,6 +112,7 @@ Match state lives in `data/` (one JSON per channel), so restarting the bot mid-m
 | `REF_ROLE` | | name of a role that can also act as ref (the `/track setrole` role is saved in `data/settings.json` and works in addition) |
 | `POLL_SECONDS` | `20` | fetch interval while a round is open |
 | `DATA_DIR` | `data` | state folder |
+| `UPLOAD_HOSTS` | `catbox,litterbox` | hosts tried in order for the CSV link; `off` disables uploading |
 | `RHYTHIA_API_URL` | `https://production.rhythia.com/api` | |
 
 ## Development
