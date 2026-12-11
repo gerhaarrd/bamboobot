@@ -4,7 +4,7 @@ Discord bot that tracks [Rhythia](https://www.rhythia.com) matches: the ref pick
 
 ## v1 scope
 
-- `/track start` with 2 to 12 Rhythia IDs, split into teams by color
+- `/track start` with 1 to 12 Rhythia IDs, split into teams by color (1 player works for a quals lobby)
 - the ref sets the map for each round (`/track next`) and closes it manually (`/track close`)
 - the bot takes each player's most recent score on that map, shows what it picked, and the ref can swap it (`/track swap`)
 - each score has: player, team, accuracy, misses, speed, spin, mods, RP, passed, timestamp

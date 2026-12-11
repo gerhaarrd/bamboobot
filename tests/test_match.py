@@ -55,11 +55,16 @@ def test_roster_links():
     assert roster == [(147, "red"), (5, "blue")]
 
 
+def test_single_player_for_quals():
+    assert parse_roster("147") == [(147, "red")]
+    assert parse_roster("blue: 147") == [(147, "blue")]
+
+
 def test_roster_without_colors_alternates():
     assert parse_roster("1 2 3 4") == [(1, "red"), (2, "blue"), (3, "red"), (4, "blue")]
 
 
-@pytest.mark.parametrize("text", ["147", " ".join(str(i) for i in range(13)), "red: 1 1", "magenta: 1 2"])
+@pytest.mark.parametrize("text", ["", " ".join(str(i) for i in range(13)), "red: 1 1", "magenta: 1 2"])
 def test_roster_rejects(text):
     with pytest.raises(MatchError):
         parse_roster(text)

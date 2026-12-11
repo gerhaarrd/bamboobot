@@ -185,7 +185,7 @@ class Bamboobot(discord.Client):
 
 HELP_COMMANDS = [
     ("/track start players: red: 147 5, blue: 158090 7446",
-     "Starts the match with 2 to 12 players (Rhythia IDs or links) split into color teams. "
+     "Starts the match with 1 to 12 players (Rhythia IDs or links) split into color teams. "
      "Without colors, alternates red and blue. Whoever runs it becomes the ref."),
     ("/track next map: 4469", "Opens the round on a map (ID or link). Only scores set after this count; "
      "the round message updates itself."),
@@ -279,7 +279,7 @@ class TrackGroup(app_commands.Group):
             await itx.response.send_message(text, ephemeral=True)
 
     # ---- /track start ----
-    @app_commands.command(name="start", description="Starts a match with 2 to 12 players")
+    @app_commands.command(name="start", description="Starts a match with 1 to 12 players")
     @app_commands.describe(players="E.g.: red: 147 5, blue: 158090 7446  (or just IDs: alternates red/blue)")
     async def start(self, itx: discord.Interaction, players: str) -> None:
         if self.bot.store.get(itx.channel_id):
