@@ -29,7 +29,7 @@ TEAM_EMOJI = {
     "orange": "🟧", "pink": "🩷", "cyan": "🩵", "white": "⬜", "black": "⬛",
 }
 
-MIN_PLAYERS = 2
+MIN_PLAYERS = 1
 MAX_PLAYERS = 12
 
 CSV_COLUMNS = [

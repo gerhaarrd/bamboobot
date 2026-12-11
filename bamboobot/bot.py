@@ -25,6 +25,7 @@ from .match import (
     parse_roster,
 )
 from .rhythia import PLAYER_URL, RhythiaClient, RhythiaError, parse_map_id
+from .upload import upload_csv
 
 log = logging.getLogger("bamboobot")
 
@@ -184,7 +185,7 @@ class Bamboobot(discord.Client):
 
 HELP_COMMANDS = [
     ("/track start players: red: 147 5, blue: 158090 7446",
-     "Starts the match with 2 to 12 players (Rhythia IDs or links) split into color teams. "
+     "Starts the match with 1 to 12 players (Rhythia IDs or links) split into color teams. "
      "Without colors, alternates red and blue. Whoever runs it becomes the ref."),
     ("/track next map: 4469", "Opens the round on a map (ID or link). Only scores set after this count; "
      "the round message updates itself."),
@@ -195,7 +196,7 @@ HELP_COMMANDS = [
     ("/track refresh", "Fetches scores now, without waiting for the interval."),
     ("/track status", "Shows the teams and the current round (only you see it)."),
     ("/track setrole role: @Refs", "Sets the role that can use the ref commands (needs Manage Server). Empty clears it."),
-    ("/track stop", "Ends the match and sends the CSV to import into Google Sheets."),
+    ("/track stop", "Ends the match, uploads the CSV and replies with a link (plus the file) for Google Sheets."),
     ("/help", "Shows this help."),
 ]
 
@@ -223,6 +224,20 @@ def help_embed() -> discord.Embed:
         inline=False,
     )
     return e
+
+
+def stop_message(rounds: int, attempts: int, uploaded: tuple[str, str] | None) -> str:
+    head = f"Match ended: {rounds} round(s), {attempts} attempt(s)."
+    if not uploaded:
+        return f"{head}\nImport the attached CSV in Google Sheets via File > Import."
+    host, link = uploaded
+    expiry = " (expires in 72h)" if host == "litterbox" else ""
+    return (
+        f"{head}\n"
+        f"CSV link{expiry}:\n```\n{link}\n```\n"
+        f"Or paste this in a Google Sheets cell:\n```\n=IMPORTDATA(\"{link}\")\n```\n"
+        "The CSV is also attached below."
+    )
 
 
 class TrackGroup(app_commands.Group):
@@ -264,7 +279,7 @@ class TrackGroup(app_commands.Group):
             await itx.response.send_message(text, ephemeral=True)
 
     # ---- /track start ----
-    @app_commands.command(name="start", description="Starts a match with 2 to 12 players")
+    @app_commands.command(name="start", description="Starts a match with 1 to 12 players")
     @app_commands.describe(players="E.g.: red: 147 5, blue: 158090 7446  (or just IDs: alternates red/blue)")
     async def start(self, itx: discord.Interaction, players: str) -> None:
         if self.bot.store.get(itx.channel_id):
@@ -420,9 +435,9 @@ class TrackGroup(app_commands.Group):
             self.bot.store.finish(m)
         name = f"bamboobot-{datetime.now(timezone.utc):%Y-%m-%d-%H%M}.csv"
         total = sum(len(v) for r in m.rounds for v in r.attempts.values())
+        uploaded = await upload_csv(data, name)
         await itx.followup.send(
-            f"Match ended: {len(m.rounds)} round(s), {total} attempt(s). "
-            "Import it in Google Sheets via File > Import.",
+            stop_message(len(m.rounds), total, uploaded),
             file=discord.File(io.BytesIO(data), filename=name),
         )
 
