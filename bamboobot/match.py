@@ -47,7 +47,7 @@ def normalize_color(name: str) -> str:
     c = name.strip().lower()
     if c not in TEAM_COLORS:
         raise MatchError(
-            f"cor desconhecida: {name!r}. Use: {', '.join(TEAM_COLORS)}"
+            f"unknown color: {name!r}. Use: {', '.join(TEAM_COLORS)}"
         )
     return c
 
