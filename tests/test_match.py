@@ -70,6 +70,35 @@ def test_roster_rejects(text):
         parse_roster(text)
 
 
+def test_eight_teams_of_different_sizes():
+    roster = parse_roster(
+        "red: 1 2 3, blue: 4, green: 5 6, yellow: 7, purple: 8, orange: 9, pink: 10, cyan: 11 12"
+    )
+    m = Match(1, 2, 3, [Player(pid, str(pid), team) for pid, team in roster], OPEN.isoformat())
+    assert {team: len(players) for team, players in m.teams().items()} == {
+        "red": 3, "blue": 1, "green": 2, "yellow": 1, "purple": 1, "orange": 1, "pink": 1, "cyan": 2,
+    }
+
+
+def test_empty_colors_from_a_sheet_are_ignored():
+    text = "red: 147, blue: 265282, green: , yellow: , purple: , orange: , pink: , cyan:"
+    assert parse_roster(text) == [(147, "red"), (265282, "blue")]
+
+
+def test_links_without_scheme():
+    text = "red: rhythia.com/player/147, blue: <https://www.rhythia.com/player/5?a=1>"
+    assert parse_roster(text) == [(147, "red"), (5, "blue")]
+
+
+@pytest.mark.parametrize("text", [
+    "red: 147, blue: #N/A", "red: 147 #REF! 5, blue: 7", "9 red: 1, blue: 2",
+    "red: 147 tony, blue: 5", "red: 147.5, blue: 5",
+])
+def test_unreadable_players_are_never_dropped(text):
+    with pytest.raises(MatchError, match="can't read"):
+        parse_roster(text)
+
+
 def test_ids_and_timestamps():
     assert parse_map_id("https://www.rhythia.com/maps/4469") == 4469
     assert parse_map_id("4469") == 4469

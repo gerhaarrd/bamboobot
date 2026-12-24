@@ -23,6 +23,14 @@ Discord bot that tracks [Rhythia](https://www.rhythia.com) matches: the ref pick
    Use Rhythia IDs (the number at the end of `rhythia.com/player/147`); links work too. Accepted colors: red, blue, green, yellow, purple, orange, pink, cyan, white, black. If you pass only IDs, without colors, the bot alternates red and blue.
    Whoever runs `/track start` becomes the ref. Anyone with "Manage Server", or the role set with `/track setrole role: @Refs` (or `REF_ROLE`), can also use the ref commands. `/track setrole` with no role clears it; only members with "Manage Server" can run it.
 
+   Teams can have different sizes, and any number of the colors can be used in the same match.
+
+   **Building the command in Google Sheets.** The command is a single line, so a cell can generate it for the ref to copy:
+   ```
+   ="/track start players: red: "&TEXTJOIN(" ",TRUE,A2:A13)&", blue: "&TEXTJOIN(" ",TRUE,B2:B13)
+   ```
+   Replace the ranges with the cells that hold the Rhythia IDs and repeat the `", color: "&TEXTJOIN(...)` part for more teams. A color with no IDs is ignored, so the formula can always print every color. If the command contains anything that isn't an ID or a player link (a player name, a `#N/A`), the bot refuses it and says what it couldn't read. If Discord doesn't recognize the whole pasted line, type `/track start` and paste only the part after `players: `.
+
 2. **Open the round** with the map:
    ```
    /track next map: 4469

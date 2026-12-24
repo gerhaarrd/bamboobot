@@ -337,7 +337,7 @@ class TrackGroup(app_commands.Group):
         await self.bot.show_round(m, r)
         missing = [p.name for p in m.players if not r.pick(p.id)]
         note = f"\nNo score: {', '.join(missing)}" if missing else ""
-        await itx.followup.send(embed=round_embed(m, r), content=f"Round {r.number} fechado.{note}")
+        await itx.followup.send(embed=round_embed(m, r), content=f"Round {r.number} closed.{note}")
 
     # ---- /track swap ----
     @app_commands.command(name="swap", description="Changes a player's picked score")
