@@ -60,20 +60,23 @@ def parse_roster(text: str) -> list[tuple[int, str]]:
       ``red: 147 5 | blue: 158090 7446``
       ``147 5 158090 7446``               (no colors: alternate red/blue)
     Player links (rhythia.com/player/123) are accepted in place of ids.
+    A color with no ids is ignored, so a sheet can always print every color.
+    Anything unreadable (e.g. ``#N/A`` from a sheet) is an error, never skipped.
     """
-    text = re.sub(r"https?://\S*?/player/(\d+)/?", r"\1", text)
-    groups = re.findall(r"([A-Za-z]+)\s*:\s*([\d\s,;|]+)", text)
+    text = re.sub(r"<?(?:https?://)?[\w./-]+/player/(\d+)[^\s,;|]*", r"\1", text)
     roster: list[tuple[int, str]] = []
-    if groups:
-        for color, ids in groups:
+    team: str | None = None
+    has_colors = ":" in text
+    for color, pid, junk in re.findall(r"([A-Za-z]+)\s*:|(\d+)|([^\s,;|]+)", text):
+        if color:
             team = normalize_color(color)
-            for pid in re.findall(r"\d+", ids):
-                roster.append((int(pid), team))
-    else:
-        if re.search(r"[A-Za-z]", text):
-            raise MatchError("invalid format. E.g.: `red: 147 5, blue: 158090 7446`")
-        ids = [int(x) for x in re.findall(r"\d+", text)]
-        roster = [(pid, "red" if i % 2 == 0 else "blue") for i, pid in enumerate(ids)]
+        elif junk or (has_colors and team is None):
+            raise MatchError(
+                f"can't read {junk or pid!r} in the players list. "
+                "E.g.: `red: 147 5, blue: 158090 7446`"
+            )
+        else:
+            roster.append((int(pid), team or ("red" if len(roster) % 2 == 0 else "blue")))
 
     seen = set()
     for pid, _ in roster:
