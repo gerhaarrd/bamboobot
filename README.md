@@ -96,7 +96,7 @@ To see only the scores that count, filter `picked = TRUE`.
 Requires Python 3.10+.
 
 1. Create the app at <https://discord.com/developers/applications>, go to **Bot**, generate the token. No "Privileged Gateway Intent" is needed.
-2. Invite the bot with the `bot` and `applications.commands` scopes, and the **Send Messages**, **Embed Links** and **Attach Files** permissions.
+2. Invite the bot with the `bot` and `applications.commands` scopes, and the **View Channels**, **Send Messages**, **Embed Links** and **Attach Files** permissions. In a private channel, also add the bot (or its role) to that channel: commands reply there without it, but the round message can't be updated.
 3. Run:
    ```
    git clone https://github.com/gerhaarrd/bamboobot
