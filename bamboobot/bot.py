@@ -8,6 +8,7 @@ import logging
 import os
 from datetime import datetime, timezone
 
+import aiohttp
 import discord
 from discord import app_commands
 from discord.ext import tasks
@@ -135,7 +136,7 @@ class Bamboobot(discord.Client):
             async with sem:
                 try:
                     scores = await self.api.get_recent_scores(p.id)
-                except (RhythiaError, OSError, asyncio.TimeoutError) as exc:
+                except (RhythiaError, aiohttp.ClientError, OSError, asyncio.TimeoutError) as exc:
                     log.warning("scores of %s failed: %s", p.id, exc)
                     return 0
             return len(r.add_scores(p.id, scores))
@@ -145,22 +146,29 @@ class Bamboobot(discord.Client):
             self.store.save(m)
         return added
 
-    async def show_round(self, m: Match, r: Round) -> None:
-        """Edit the round's message, or post a new one if it is gone."""
-        channel = self.get_channel(m.channel_id)
-        if channel is None:
-            return
+    async def show_round(self, m: Match, r: Round) -> bool:
+        """Edit the round's message, or post a new one if it is gone.
+
+        Returns False if Discord refused. It never raises for that: slash command
+        replies work even in channels the bot can't access, but this does not, and
+        the scores are already saved by the time it runs.
+        """
+        channel = self.get_channel(m.channel_id) or self.get_partial_messageable(m.channel_id)
         embed = round_embed(m, r)
-        if r.message_id:
-            try:
-                msg = channel.get_partial_message(r.message_id)
-                await msg.edit(embed=embed)
-                return
-            except discord.HTTPException:
-                pass
-        msg = await channel.send(embed=embed)
+        try:
+            if r.message_id:
+                try:
+                    await channel.get_partial_message(r.message_id).edit(embed=embed)
+                    return True
+                except discord.NotFound:
+                    pass
+            msg = await channel.send(embed=embed)
+        except discord.HTTPException as exc:
+            log.warning("could not update round %s in channel %s: %s", r.number, m.channel_id, exc)
+            return False
         r.message_id = msg.id
         self.store.save(m)
+        return True
 
     @tasks.loop(seconds=POLL_SECONDS)
     async def poller(self) -> None:
@@ -168,11 +176,14 @@ class Bamboobot(discord.Client):
             r = m.current_round
             if not r:
                 continue
-            async with self.lock(m.channel_id):
-                if m.current_round is not r:
-                    continue
-                if await self.fetch_round(m, r):
-                    await self.show_round(m, r)
+            try:
+                async with self.lock(m.channel_id):
+                    if m.current_round is not r:
+                        continue
+                    if await self.fetch_round(m, r):
+                        await self.show_round(m, r)
+            except Exception:  # an escaped error would stop the loop for every match
+                log.exception("polling channel %s failed", m.channel_id)
 
     @poller.before_loop
     async def _wait_ready(self) -> None:
@@ -224,6 +235,12 @@ def help_embed() -> discord.Embed:
         inline=False,
     )
     return e
+
+
+CANT_UPDATE = (
+    "⚠️ I couldn't update the round message. Check that I have View Channel, Send Messages "
+    "and Embed Links in this channel."
+)
 
 
 def stop_message(rounds: int, attempts: int, uploaded: tuple[str, str] | None) -> str:
@@ -334,10 +351,12 @@ class TrackGroup(app_commands.Group):
             await self.bot.fetch_round(m, r)  # last look before closing
             m.close_round()
             self.bot.store.save(m)
-        await self.bot.show_round(m, r)
+        shown = await self.bot.show_round(m, r)
         missing = [p.name for p in m.players if not r.pick(p.id)]
         note = f"\nNo score: {', '.join(missing)}" if missing else ""
         await itx.followup.send(embed=round_embed(m, r), content=f"Round {r.number} closed.{note}")
+        if not shown:
+            await itx.followup.send(CANT_UPDATE, ephemeral=True)
 
     # ---- /track swap ----
     @app_commands.command(name="swap", description="Changes a player's picked score")
@@ -350,13 +369,13 @@ class TrackGroup(app_commands.Group):
                    round: int | None = None) -> None:
         m = self.match_or_fail(itx)
         self.check_ref(itx, m)
-        async with self.bot.lock(m.channel_id):
-            r = m.get_round(round)
-            p = m.player(player)
-            r.swap(p.id, attempt)
-            self.bot.store.save(m)
-        await self.bot.show_round(m, r)
+        r = m.get_round(round)
+        p = m.player(player)
+        r.swap(p.id, attempt)
+        self.bot.store.save(m)
         await itx.response.send_message(f"Round {r.number}: {attempt_line(r, p)}")
+        if not await self.bot.show_round(m, r):
+            await itx.followup.send(CANT_UPDATE, ephemeral=True)
 
     # ---- /track attempts ----
     @app_commands.command(name="attempts", description="Lists all of a player's attempts in the round")
@@ -389,8 +408,11 @@ class TrackGroup(app_commands.Group):
         await itx.response.defer(thinking=True, ephemeral=True)
         async with self.bot.lock(m.channel_id):
             added = await self.bot.fetch_round(m, r)
-        await self.bot.show_round(m, r)
-        await itx.followup.send(f"{added} new attempt(s).", ephemeral=True)
+        text = f"{added} new attempt(s)."
+        if await self.bot.show_round(m, r):
+            await itx.followup.send(text, ephemeral=True)
+        else:  # the reply still works, so show the scores there
+            await itx.followup.send(f"{text}\n{CANT_UPDATE}", embed=round_embed(m, r), ephemeral=True)
 
     # ---- /track status ----
     @app_commands.command(name="status", description="Shows the teams and the current round")
